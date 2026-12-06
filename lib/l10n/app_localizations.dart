@@ -191,19 +191,19 @@ abstract class AppLocalizations {
   /// No description provided for @upcomingDeparturesToday.
   ///
   /// In el, this message translates to:
-  /// **'ΕΠΕΡΧΟΜΕΝΕΣ ΑΝΑΧΩΡΗΣΕΙΣ ΣΗΜΕΡΑ'**
+  /// **'Επερχόμενες αναχωρήσεις σήμερα'**
   String get upcomingDeparturesToday;
 
   /// No description provided for @departuresOnDay.
   ///
   /// In el, this message translates to:
-  /// **'ΑΝΑΧΩΡΗΣΕΙΣ {day}'**
+  /// **'Αναχωρήσεις για {day}'**
   String departuresOnDay(String day);
 
   /// No description provided for @tomorrow.
   ///
   /// In el, this message translates to:
-  /// **'ΑΥΡΙΟ'**
+  /// **'Αύριο'**
   String get tomorrow;
 
   /// No description provided for @noDeparturesToday.
@@ -371,7 +371,7 @@ abstract class AppLocalizations {
   /// No description provided for @transfer.
   ///
   /// In el, this message translates to:
-  /// **'ΜΕΤΕΠΙΒΙΒΑΣΗ'**
+  /// **'Μετεπιβίβαση'**
   String get transfer;
 
   /// No description provided for @departureFrom.
@@ -419,7 +419,7 @@ abstract class AppLocalizations {
   /// No description provided for @changeButton.
   ///
   /// In el, this message translates to:
-  /// **'ΑΛΛΑΓΗ'**
+  /// **'Αλλαγή'**
   String get changeButton;
 
   /// No description provided for @daily.
@@ -667,6 +667,12 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Δεν υπάρχει σύνδεση στο διαδίκτυο. Ελέγξτε το δίκτυό σας.'**
   String get noInternetConnection;
+
+  /// No description provided for @internetConnection.
+  ///
+  /// In el, this message translates to:
+  /// **'Η σύνδεση στο διαδίκτυο αποκαταστάθηκε.'**
+  String get internetConnection;
 
   /// No description provided for @chooseInMap.
   ///
@@ -1357,6 +1363,30 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Επιλογή περιοχής'**
   String get selectThisRegion;
+
+  /// No description provided for @costBreakdownUnifiedHeader.
+  ///
+  /// In el, this message translates to:
+  /// **'Ένα εισιτήριο για όλη τη διαδρομή'**
+  String get costBreakdownUnifiedHeader;
+
+  /// No description provided for @costBreakdownUnifiedSavings.
+  ///
+  /// In el, this message translates to:
+  /// **'Εξοικονομείτε {amount} σε σχέση με τα μεμονωμένα εισιτήρια'**
+  String costBreakdownUnifiedSavings(String amount);
+
+  /// No description provided for @approximateRouteNotice.
+  ///
+  /// In el, this message translates to:
+  /// **'Η διαδρομή είναι ενδεικτική.'**
+  String get approximateRouteNotice;
+
+  /// No description provided for @unknownError.
+  ///
+  /// In el, this message translates to:
+  /// **'Προέκυψε άγνωστο σφάλμα. Επανεκκινήστε την εφαρμογή και δοκιμάστε ξανά.'**
+  String get unknownError;
 }
 
 class _AppLocalizationsDelegate

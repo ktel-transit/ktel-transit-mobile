@@ -1,21 +1,25 @@
-import 'package:ktel_transit/models/agency.dart';
-import 'package:ktel_transit/models/calendar.dart';
-import 'package:ktel_transit/models/departure.dart';
-import 'package:ktel_transit/models/bus_trip.dart';
-import 'package:ktel_transit/models/fare_media.dart';
-import 'package:ktel_transit/models/fare_product.dart';
-import 'package:ktel_transit/models/rider_category.dart';
-import 'package:ktel_transit/models/stop.dart';
-import 'package:ktel_transit/models/trip.dart';
-import 'package:ktel_transit/models/route.dart';
-import 'package:ktel_transit/models/stop_time.dart';
+import 'package:ktel_transit/models/gtfs/agency/agency.dart';
+import 'package:ktel_transit/models/gtfs/calendars/calendar.dart';
+import 'package:ktel_transit/models/extras/departure.dart';
+import 'package:ktel_transit/models/routing/bus_trip.dart';
+import 'package:ktel_transit/models/gtfs/fares/fare_media.dart';
+import 'package:ktel_transit/models/gtfs/fares/fare_product.dart';
+import 'package:ktel_transit/models/gtfs/fares/rider_category.dart';
+import 'package:ktel_transit/models/gtfs/stops/stop.dart';
+import 'package:ktel_transit/models/gtfs/trips/trip.dart';
+import 'package:ktel_transit/models/gtfs/routes/route.dart';
+import 'package:ktel_transit/models/gtfs/stops/stop_time.dart';
 import 'package:ktel_transit/theme/app_theme.dart';
 import 'package:ktel_transit/utilities/color_utils.dart';
 import 'package:ktel_transit/utilities/time_utils.dart';
 import 'package:latlong2/latlong.dart';
-import '../models/calendar_date.dart';
-import '../models/shape.dart';
-import '../services/fare_service.dart';
+import '../models/gtfs/calendars/calendar_date.dart';
+import '../models/gtfs/fares/fare_leg_rules.dart';
+import '../models/gtfs/fares/fare_transfer_rules.dart';
+import '../models/gtfs/networks/network.dart';
+import '../models/gtfs/networks/route_network.dart';
+import '../models/gtfs/shapes/shape.dart';
+import '../services/gtfs/fares/fare_service.dart';
 
 /// Pure data container for GTFS data.
 /// All strings are already translated. No language code is needed.
@@ -39,6 +43,10 @@ class GtfsRepository {
   List<FareMedia> fareMedia = [];
   List<RiderCategory> riderCategories = [];
   List<FareProduct> fareProducts = [];
+  List<Network> networks = [];
+  List<RouteNetwork> routeNetworks = [];
+  List<FareLegRule> fareLegRules = [];
+  List<FareTransferRule> fareTransferRules = [];
 
   // ---- Indexes ----
   Map<String, List<StopTime>> _stopTimesByStopId = {};
@@ -50,6 +58,15 @@ class GtfsRepository {
   Map<int, List<CalendarDate>> _calendarDatesByDate = {};
   Map<String, FareMedia> _fareMediaById = {};
   Map<String, RiderCategory> _riderCategoriesById = {};
+  Map<String, Network> _networksById = {};
+  Map<String, List<Network>> _networksByRouteId = {};
+  Map<String, List<Route>> _routesByNetworkId = {};
+  Map<String, List<FareLegRule>> _fareLegRulesByProductId = {};
+  Map<String, List<FareLegRule>> _fareLegRulesByLegGroupId = {};
+  Map<String, List<FareLegRule>> _fareLegRulesByNetworkId = {};
+  Map<String, List<FareTransferRule>> _fareTransferRulesByFromLegGroupId = {};
+  Set<String> _fareProductIdsWithoutNetwork = {};
+  Map<String, Set<String>> _fareProductIdsByRouteId = {};
 
   /// Clears all data and indexes.
   void clear() {
@@ -64,6 +81,10 @@ class GtfsRepository {
     fareMedia.clear();
     riderCategories.clear();
     fareProducts.clear();
+    networks.clear();
+    routeNetworks.clear();
+    fareLegRules.clear();
+    fareTransferRules.clear();
 
     _stopTimesByStopId = {};
     _stopTimesByTripId = {};
@@ -74,6 +95,15 @@ class GtfsRepository {
     _shapesById = {};
     _fareMediaById = {};
     _riderCategoriesById = {};
+    _networksById = {};
+    _networksByRouteId = {};
+    _routesByNetworkId = {};
+    _fareLegRulesByProductId = {};
+    _fareLegRulesByLegGroupId = {};
+    _fareLegRulesByNetworkId = {};
+    _fareTransferRulesByFromLegGroupId = {};
+    _fareProductIdsWithoutNetwork = {};
+    _fareProductIdsByRouteId = {};
   }
 
   /// Builds indexes from current data.
@@ -108,10 +138,73 @@ class GtfsRepository {
     _riderCategoriesById = {
       for (final c in riderCategories) c.riderCategoryId: c,
     };
+
+    _networksById = {for (final n in networks) n.networkId: n};
+
+    // Resolve the route-network join in both directions. Rows whose route or
+    // network doesn't exist are silently dropped — a dangling reference is a
+    // data-quality issue, not a reason to fail the whole load.
+    _networksByRouteId = {};
+    _routesByNetworkId = {};
+    for (final rn in routeNetworks) {
+      final network = _networksById[rn.networkId];
+      final route = _routesById[rn.routeId];
+      if (network == null || route == null) continue;
+      _networksByRouteId.putIfAbsent(rn.routeId, () => []).add(network);
+      _routesByNetworkId.putIfAbsent(rn.networkId, () => []).add(route);
+    }
+
+    _fareLegRulesByProductId = {};
+    _fareLegRulesByLegGroupId = {};
+    _fareLegRulesByNetworkId = {};
+
+    for (final rule in fareLegRules) {
+      _fareLegRulesByProductId
+          .putIfAbsent(rule.fareProductId, () => [])
+          .add(rule);
+      final groupId = rule.legGroupId;
+      if (groupId != null) {
+        _fareLegRulesByLegGroupId.putIfAbsent(groupId, () => []).add(rule);
+      }
+      final nid = rule.networkId;
+      if (nid != null) {
+        _fareLegRulesByNetworkId.putIfAbsent(nid, () => []).add(rule);
+      } else {
+        _fareProductIdsWithoutNetwork.add(rule.fareProductId);
+      }
+    }
+
+    // Resolve which fare products can be used on each route. A rule that
+    // names one of the route's networks wins; otherwise the route falls back
+    // to the rules that don't name any network.
+    for (final route in routes) {
+      final explicit = <String>{};
+      for (final network in getNetworksForRoute(route.routeId)) {
+        explicit.addAll(
+          (_fareLegRulesByNetworkId[network.networkId] ?? const []).map(
+                (r) => r.fareProductId,
+          ),
+        );
+      }
+      _fareProductIdsByRouteId[route.routeId] = explicit.isNotEmpty
+          ? explicit
+          : _fareProductIdsWithoutNetwork;
+    }
+
+    _fareTransferRulesByFromLegGroupId = {};
+    for (final rule in fareTransferRules) {
+      final groupId = rule.fromLegGroupId;
+      if (groupId != null) {
+        _fareTransferRulesByFromLegGroupId
+            .putIfAbsent(groupId, () => [])
+            .add(rule);
+      }
+    }
   }
 
   // ---- Query Methods ----
-  List<Departure> getDeparturesForStop(String departureStopId, {
+  List<Departure> getDeparturesForStop(
+    String departureStopId, {
     DateTime? selectedTime,
   }) {
     final DateTime target = selectedTime ?? DateTime.now();
@@ -129,7 +222,8 @@ class GtfsRepository {
     if (departureStop == null) return [];
 
     List<StopTime> times = (_stopTimesByStopId[departureStopId] ?? []).where((
-        st,) {
+      st,
+    ) {
       return TimeFormat.gtfsTimeToMinutes(st.arrivalTime) >= startMinutes;
     }).toList();
     times.sort((a, b) => a.arrivalTime.compareTo(b.arrivalTime));
@@ -144,19 +238,20 @@ class GtfsRepository {
         final Route? route = _routesById[trip.routeId];
         if (route == null) continue;
         final String routeName = trip.getDisplayName(
-            route.longName); // longName is already translated
+          route.longName,
+        ); // longName is already translated
 
         final List<StopTime> allTripsStopTimes = List.of(
           _stopTimesByTripId[trip.tripId] ?? [],
         );
         allTripsStopTimes.sort(
-              (a, b) => a.stopSequence.compareTo(b.stopSequence),
+          (a, b) => a.stopSequence.compareTo(b.stopSequence),
         );
 
         final StopTime originStopTime = allTripsStopTimes.first;
         final StopTime destinationStopTime = allTripsStopTimes.last;
         final StopTime departureStopTime = allTripsStopTimes.firstWhere(
-              (s) => s.stopId == departureStopId,
+          (s) => s.stopId == departureStopId,
         );
 
         final Stop? originStop = _stopsById[originStopTime.stopId];
@@ -185,16 +280,17 @@ class GtfsRepository {
     }
 
     results.sort(
-          (a, b) => a.originDepartureTime.compareTo(b.originDepartureTime),
+      (a, b) => a.originDepartureTime.compareTo(b.originDepartureTime),
     );
     return results;
   }
 
-  List<BusTrip> findAllTripsBetween(String startStopId,
-      String destStopId, {
-        DateTime? selectedTime,
-        int maxDaysToSearch = 7,
-      }) {
+  List<BusTrip> findAllTripsBetween(
+    String startStopId,
+    String destStopId, {
+    DateTime? selectedTime,
+    int maxDaysToSearch = 7,
+  }) {
     final DateTime startDate = selectedTime ?? DateTime.now();
     List<BusTrip> allTrips = [];
 
@@ -202,22 +298,31 @@ class GtfsRepository {
       final DateTime date = dayOffset == 0
           ? startDate
           : DateTime(
-          startDate.year, startDate.month, startDate.day + dayOffset, 4, 0);
+              startDate.year,
+              startDate.month,
+              startDate.day + dayOffset,
+              4,
+              0,
+            );
 
       final List<BusTrip> dailyTrips = _findTripsForDate(
-          startStopId, destStopId, date);
+        startStopId,
+        destStopId,
+        date,
+      );
       allTrips.addAll(dailyTrips);
     }
 
     return allTrips;
   }
 
-
   /// Searches for trips between two stops on a specific date.
   /// Returns an empty list if no trips are found.
-  List<BusTrip> _findTripsForDate(String startStopId,
-      String destStopId,
-      DateTime date,) {
+  List<BusTrip> _findTripsForDate(
+    String startStopId,
+    String destStopId,
+    DateTime date,
+  ) {
     // Get service IDs valid on this date
     List<String> validServiceIds = _getServiceIds(date);
 
@@ -237,8 +342,8 @@ class GtfsRepository {
     List<StopTime> startTimes = (_stopTimesByStopId[startStopId] ?? [])
         .where(
           (st) =>
-      TimeFormat.gtfsTimeToMinutes(st.departureTime) >= startMinutes,
-    )
+              TimeFormat.gtfsTimeToMinutes(st.departureTime) >= startMinutes,
+        )
         .toList();
     startTimes.sort((a, b) => a.departureTime.compareTo(b.departureTime));
 
@@ -256,11 +361,14 @@ class GtfsRepository {
         // that there is no shape provided for this route, thus we will guess
         // the map route using the starting and destination points only.
         // See BusServide.getCompleteLeg() for more.
-        final List<LatLng> passingPoints = _shapesById[trip.shapeId]?.map((s) =>
-            LatLng(s.latitude, s.longitude)).toList() ?? [
-          LatLng(startStop.latitude, startStop.longitude),
-          LatLng(destStop.latitude, destStop.longitude)
-        ];
+        final List<LatLng> passingPoints =
+            _shapesById[trip.shapeId]
+                ?.map((s) => LatLng(s.latitude, s.longitude))
+                .toList() ??
+            [
+              LatLng(startStop.latitude, startStop.longitude),
+              LatLng(destStop.latitude, destStop.longitude),
+            ];
 
         final List<StopTime> destTimes = (_stopTimesByTripId[trip.tripId] ?? [])
             .where((st) => st.stopId == destStopId)
@@ -286,16 +394,41 @@ class GtfsRepository {
         allTripStops.sort((a, b) => a.stopSequence.compareTo(b.stopSequence));
 
         final stopNames = _getStopNamesForTrip(trip.tripId);
-        final double fare = FareService.calculateFare(startStop, destStop);
+
+        // Fetch all possible fare options for this leg
+        final fareOptions = FareService.getOptionsForLeg(
+          allowedProductIds: getFareProductIdsForRoute(route.routeId),
+          originStopId: startStopId,
+          destinationStopId: destStopId,
+          allProducts: fareProducts,
+          allMedia: fareMedia,
+        );
+
+        // Pick the "Standard/Default" fare for summary price
+        final defaultFare = fareOptions
+            .where(
+              (o) =>
+                  o.product.riderCategoryId ==
+                      defaultRiderCategory?.riderCategoryId ||
+                  o.product.isValidForAnyRiderCategory,
+            )
+            .firstOrNull
+            ?.product
+            .amount;
 
         final leg = BusLeg(
           routeName: displayName,
           departureDateTime: TimeFormat.gtfsTimeToDateTime(
-              date, stStart.departureTime),
+            date,
+            stStart.departureTime,
+          ),
           arrivalDateTime: TimeFormat.gtfsTimeToDateTime(
-              date, stDest.arrivalTime),
+            date,
+            stDest.arrivalTime,
+          ),
           estimatedDuration: durationSecs,
-          fare: fare,
+          fareOptions: fareOptions,
+          defaultFare: defaultFare,
           stopNames: stopNames,
           originStop: startStop,
           destinationStop: destStop,
@@ -304,10 +437,14 @@ class GtfsRepository {
           legColor: ColorUtils.fromHex(route.routeColor) ?? AppTheme.blueish,
         );
 
-        dailyTrips.add(BusTrip(
-          isStartAlsoOrigin: true,
-          legs: [leg],
-        ));
+        dailyTrips.add(
+          BusTrip(
+            isStartAlsoOrigin: true,
+            legs: [leg],
+            legRulesByProductId: _fareLegRulesByProductId,
+            transferRules: fareTransferRules,
+          ),
+        );
       } catch (_) {
         continue;
       }
@@ -322,9 +459,9 @@ class GtfsRepository {
           if (!validServiceIds.contains(tripA.serviceId)) continue;
 
           final List<StopTime> tripAStops =
-          (_stopTimesByTripId[tripA.tripId] ?? [])
-              .where((st) => st.stopSequence > stStart.stopSequence)
-              .toList();
+              (_stopTimesByTripId[tripA.tripId] ?? [])
+                  .where((st) => st.stopSequence > stStart.stopSequence)
+                  .toList();
           tripAStops.sort((a, b) => a.stopSequence.compareTo(b.stopSequence));
 
           for (StopTime transferA in tripAStops) {
@@ -333,13 +470,13 @@ class GtfsRepository {
             );
 
             List<StopTime> potentialLeg2 =
-            (_stopTimesByStopId[transferA.stopId] ?? []).where((st) {
-              final tDepartMins = TimeFormat.gtfsTimeToMinutes(
-                st.departureTime,
-              );
-              return tDepartMins >= tArrivalMins &&
-                  tDepartMins <= tArrivalMins + 60 * 24;
-            }).toList();
+                (_stopTimesByStopId[transferA.stopId] ?? []).where((st) {
+                  final tDepartMins = TimeFormat.gtfsTimeToMinutes(
+                    st.departureTime,
+                  );
+                  return tDepartMins >= tArrivalMins &&
+                      tDepartMins <= tArrivalMins + 60 * 24;
+                }).toList();
 
             for (StopTime stTransB in potentialLeg2) {
               final Trip? tripB = _tripsById[stTransB.tripId];
@@ -348,17 +485,16 @@ class GtfsRepository {
               if (tripA.tripId == tripB.tripId) continue;
 
               final List<StopTime> destTimes =
-              (_stopTimesByTripId[tripB.tripId] ?? [])
-                  .where(
-                    (st) =>
-                st.stopId == destStopId &&
-                    st.stopSequence > stTransB.stopSequence,
-              )
-                  .toList();
+                  (_stopTimesByTripId[tripB.tripId] ?? [])
+                      .where(
+                        (st) =>
+                            st.stopId == destStopId &&
+                            st.stopSequence > stTransB.stopSequence,
+                      )
+                      .toList();
               if (destTimes.isEmpty) continue;
 
               final StopTime stDest = destTimes.first;
-
 
               final Route? routeA = _routesById[tripA.routeId];
               final Route? routeB = _routesById[tripB.routeId];
@@ -366,24 +502,26 @@ class GtfsRepository {
 
               final Stop transferStop = _stopsById[transferA.stopId]!;
 
-              String rAName = tripA.getDisplayName(
-                routeA.longName,
-              );
-              String rBName = tripB.getDisplayName(
-                routeB.longName,
-              );
+              String rAName = tripA.getDisplayName(routeA.longName);
+              String rBName = tripB.getDisplayName(routeB.longName);
 
-              final List<LatLng> passingPointsA = _shapesById[tripA.shapeId]?.map((s) =>
-                  LatLng(s.latitude, s.longitude)).toList() ?? [
-                LatLng(startStop.latitude, startStop.longitude),
-                LatLng(transferStop.latitude, transferStop.longitude)
-              ];
+              final List<LatLng> passingPointsA =
+                  _shapesById[tripA.shapeId]
+                      ?.map((s) => LatLng(s.latitude, s.longitude))
+                      .toList() ??
+                  [
+                    LatLng(startStop.latitude, startStop.longitude),
+                    LatLng(transferStop.latitude, transferStop.longitude),
+                  ];
 
-              final List<LatLng> passingPointsB = _shapesById[tripB.shapeId]?.map((s) =>
-                  LatLng(s.latitude, s.longitude)).toList() ?? [
-                LatLng(transferStop.latitude, transferStop.longitude),
-                LatLng(destStop.latitude, destStop.longitude)
-              ];
+              final List<LatLng> passingPointsB =
+                  _shapesById[tripB.shapeId]
+                      ?.map((s) => LatLng(s.latitude, s.longitude))
+                      .toList() ??
+                  [
+                    LatLng(transferStop.latitude, transferStop.longitude),
+                    LatLng(destStop.latitude, destStop.longitude),
+                  ];
 
               final int durationLeg1 = TimeFormat.gtfsTimesToDiffSeconds(
                 transferA.arrivalTime,
@@ -398,50 +536,96 @@ class GtfsRepository {
               final stopNamesA = _getStopNamesForTrip(tripA.tripId);
               final stopNamesB = _getStopNamesForTrip(tripB.tripId);
 
-              final double fare1 = FareService.calculateFare(
-                  startStop, transferStop);
-              final double fare2 = FareService.calculateFare(
-                  transferStop, destStop);
+              // Fetch all possible fare options for both legs
+              final fareOptions1 = FareService.getOptionsForLeg(
+                allowedProductIds: getFareProductIdsForRoute(routeA.routeId),
+                originStopId: startStopId,
+                destinationStopId: transferA.stopId,
+                allProducts: fareProducts,
+                allMedia: fareMedia,
+              );
+              final fareOptions2 = FareService.getOptionsForLeg(
+                allowedProductIds: getFareProductIdsForRoute(routeB.routeId),
+                originStopId: transferA.stopId,
+                destinationStopId: destStopId,
+                allProducts: fareProducts,
+                allMedia: fareMedia,
+              );
+
+              // Pick the "Standard/Default" fares for summary price
+              final defaultFare1 = fareOptions1
+                  .where(
+                    (o) =>
+                        o.product.riderCategoryId ==
+                            defaultRiderCategory?.riderCategoryId ||
+                        o.product.isValidForAnyRiderCategory,
+                  )
+                  .firstOrNull
+                  ?.product
+                  .amount;
+              final defaultFare2 = fareOptions2
+                  .where(
+                    (o) =>
+                        o.product.riderCategoryId ==
+                            defaultRiderCategory?.riderCategoryId ||
+                        o.product.isValidForAnyRiderCategory,
+                  )
+                  .firstOrNull
+                  ?.product
+                  .amount;
 
               final leg1 = BusLeg(
                 routeName: rAName,
                 departureDateTime: TimeFormat.gtfsTimeToDateTime(
-                    date, stStart.departureTime),
+                  date,
+                  stStart.departureTime,
+                ),
                 arrivalDateTime: TimeFormat.gtfsTimeToDateTime(
-                    date, transferA.arrivalTime),
+                  date,
+                  transferA.arrivalTime,
+                ),
                 estimatedDuration: durationLeg1,
-                fare: fare1,
+                fareOptions: fareOptions1,
+                defaultFare: defaultFare1,
                 stopNames: stopNamesA,
                 originStop: startStop,
                 destinationStop: transferStop,
                 passingPoints: passingPointsA,
                 wheelchairBoarding: tripA.wheelchairBoarding,
-                legColor: ColorUtils.fromHex(routeA.routeColor) ??
-                    AppTheme.blueish,
+                legColor:
+                    ColorUtils.fromHex(routeA.routeColor) ?? AppTheme.blueish,
               );
-
 
               final leg2 = BusLeg(
                 routeName: rBName,
                 departureDateTime: TimeFormat.gtfsTimeToDateTime(
-                    date, stTransB.departureTime),
+                  date,
+                  stTransB.departureTime,
+                ),
                 arrivalDateTime: TimeFormat.gtfsTimeToDateTime(
-                    date, stDest.arrivalTime),
+                  date,
+                  stDest.arrivalTime,
+                ),
                 estimatedDuration: durationLeg2,
-                fare: fare2,
+                fareOptions: fareOptions2,
+                defaultFare: defaultFare2,
                 stopNames: stopNamesB,
                 originStop: transferStop,
                 destinationStop: destStop,
                 passingPoints: passingPointsB,
                 wheelchairBoarding: tripB.wheelchairBoarding,
-                legColor: ColorUtils.fromHex(routeB.routeColor) ??
-                    AppTheme.blueish,
+                legColor:
+                    ColorUtils.fromHex(routeB.routeColor) ?? AppTheme.blueish,
               );
 
-              dailyTrips.add(BusTrip(
-                isStartAlsoOrigin: true,
-                legs: [leg1, leg2],
-              ));
+              dailyTrips.add(
+                BusTrip(
+                  isStartAlsoOrigin: true,
+                  legs: [leg1, leg2],
+                  legRulesByProductId: _fareLegRulesByProductId,
+                  transferRules: fareTransferRules,
+                ),
+              );
             }
           }
         } catch (_) {
@@ -469,7 +653,46 @@ class GtfsRepository {
   /// default, otherwise the first one, otherwise null.
   RiderCategory? get defaultRiderCategory =>
       riderCategories.where((c) => c.isDefault).firstOrNull ??
-          riderCategories.firstOrNull;
+      riderCategories.firstOrNull;
+
+  // ---- Network lookups ----
+  Network? getNetwork(String networkId) => _networksById[networkId];
+
+  /// All networks the route belongs to. Empty for regions that haven't adopted
+  /// networks.txt.
+  List<Network> getNetworksForRoute(String routeId) =>
+      _networksByRouteId[routeId] ?? const [];
+
+  /// All routes that belong to a network. Empty when the network doesn't exist
+  /// or has no routes registered in route_networks.txt.
+  List<Route> getRoutesForNetwork(String networkId) =>
+      _routesByNetworkId[networkId] ?? const [];
+
+  // ---- Fare rule lookups ----
+  List<FareLegRule> getFareLegRulesForProduct(String fareProductId) =>
+      _fareLegRulesByProductId[fareProductId] ?? const [];
+
+  List<FareLegRule> getFareLegRulesForLegGroup(String legGroupId) =>
+      _fareLegRulesByLegGroupId[legGroupId] ?? const [];
+
+  List<FareLegRule> getFareLegRulesForNetwork(String networkId) =>
+      _fareLegRulesByNetworkId[networkId] ?? const [];
+
+  List<FareTransferRule> getFareTransferRulesForFromLegGroup(
+    String legGroupId,
+  ) => _fareTransferRulesByFromLegGroupId[legGroupId] ?? const [];
+
+  /// Fare product ids that can be used to ride [routeId]. Null when the region
+  /// has no leg rules at all, meaning "don't filter".
+  Set<String>? getFareProductIdsForRoute(String routeId) {
+    if (fareLegRules.isEmpty) return null;
+    return _fareProductIdsByRouteId[routeId] ?? _fareProductIdsWithoutNetwork;
+  }
+
+  /// True when the current region has adopted Fares v2 routing rules (networks
+  /// and/or leg rules), as opposed to the simplified product-only model used
+  /// by most KTEL feeds.
+  bool get hasFareRules => fareLegRules.isNotEmpty || routeNetworks.isNotEmpty;
 
   // ---- Internal Helpers ----
   List<String> _getStopNamesForTrip(String tripId) {
@@ -483,15 +706,13 @@ class GtfsRepository {
     }).toList();
   }
 
-
   List<String> _getServiceIds(DateTime targetDateTime) {
-    // Changed to a Set to naturally handle duplicates
     final Set<String> activeServiceIds = {};
 
     final int targetDateInt =
         targetDateTime.year * 10000 +
-            targetDateTime.month * 100 +
-            targetDateTime.day;
+        targetDateTime.month * 100 +
+        targetDateTime.day;
 
     // Process regular calendar schedules (if any)
     for (final calendar in calendars) {
@@ -537,8 +758,8 @@ class GtfsRepository {
     }
 
     // Process exceptions for this specific date
-    final List<CalendarDate> exceptions = _calendarDatesByDate[targetDateInt] ??
-        [];
+    final List<CalendarDate> exceptions =
+        _calendarDatesByDate[targetDateInt] ?? [];
     for (final exception in exceptions) {
       if (exception.exceptionType == 1) {
         // Service has been added for this specific date

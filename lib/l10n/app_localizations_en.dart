@@ -56,15 +56,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get destinationLabel => 'Destination';
 
   @override
-  String get upcomingDeparturesToday => 'UPCOMING DEPARTURES TODAY';
+  String get upcomingDeparturesToday => 'Upcoming departures today';
 
   @override
   String departuresOnDay(String day) {
-    return 'DEPARTURES $day';
+    return 'Departures on $day';
   }
 
   @override
-  String get tomorrow => 'TOMORROW';
+  String get tomorrow => 'Tomorrow';
 
   @override
   String get noDeparturesToday => 'No departures scheduled today';
@@ -151,7 +151,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get totalTicketCost => 'Total ticket fare';
 
   @override
-  String get transfer => 'TRANSFER';
+  String get transfer => 'Trasnfer';
 
   @override
   String departureFrom(String stop) {
@@ -189,7 +189,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get changeButton => 'CHANGE';
+  String get changeButton => 'Change';
 
   @override
   String get daily => 'Daily';
@@ -345,6 +345,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get noInternetConnection =>
       'No internet connection. Please check your network.';
+
+  @override
+  String get internetConnection => 'Internet connection restored.';
 
   @override
   String get chooseInMap => 'Select on the map';
@@ -585,11 +588,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get announcementsPlaceholderDesc =>
-      'Σημαντικές ανακοινώσεις σχετικά με δρομολόγια, απεργίες και καθυστερήσεις θα εμφανίζονται εδώ.';
+      'Important announcements regarding schedules, strikes, and delays will appear here.';
 
   @override
   String get announcementsPlaceholderNote =>
-      'Η πλήρης ροή ανακοινώσεων θα ενσωματωθεί σε μελλοντική ενημέρωση.';
+      'A complete announcement feed will be integrated in a future update.';
 
   @override
   String get comingSoon => 'Coming soon';
@@ -718,4 +721,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get selectThisRegion => 'Select this region';
+
+  @override
+  String get costBreakdownUnifiedHeader => 'One ticket for the whole trip';
+
+  @override
+  String costBreakdownUnifiedSavings(String amount) {
+    return 'Saves $amount vs separate tickets';
+  }
+
+  @override
+  String get approximateRouteNotice => 'Route shown is approximate.';
+
+  @override
+  String get unknownError =>
+      'Unknown error occurred. Restart the app and try again.';
 }

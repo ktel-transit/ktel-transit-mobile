@@ -4,12 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:ktel_transit/utilities/language_utils.dart';
-import 'package:ktel_transit/widgets/region_info_banner.dart';
+import 'package:ktel_transit/widgets/region/region_info_banner.dart';
 import 'package:latlong2/latlong.dart';
 import '../l10n/app_localizations.dart';
-import '../models/map_point.dart';
-import '../models/region.dart';
-import '../models/stop.dart';
+import '../models/map/map_point.dart';
+import '../models/extras/region.dart';
+import '../models/gtfs/stops/stop.dart';
 import 'base_search_delegate.dart';
 
 class StopSearchDelegate extends BaseSearchDelegate<MapPoint> {
@@ -73,6 +73,9 @@ class _PlaceSearchContentState extends State<_PlaceSearchContent> {
   bool _isLoadingRemote = false;
   String _lastQuery = '';
 
+  // Used to contrain the search results to (mostly) Greece
+  static const String _greeceBbox = '19.3,34.7,29.7,41.8';
+
   @override
   void initState() {
     super.initState();
@@ -116,7 +119,7 @@ class _PlaceSearchContentState extends State<_PlaceSearchContent> {
 
   Future<List<MapPoint>?> _getPlaces(String query) async {
     final String url =
-        'https://photon.komoot.io/api/?q=${Uri.encodeComponent(query)}&limit=8&lat=${widget.currentRegion.center.latitude}&lon=${widget.currentRegion.center.longitude}';
+        'https://photon.komoot.io/api/?q=${Uri.encodeComponent(query)}&limit=8&lat=${widget.currentRegion.center.latitude}&lon=${widget.currentRegion.center.longitude}&bbox=$_greeceBbox';
 
     final response = await http.get(
       Uri.parse(url),

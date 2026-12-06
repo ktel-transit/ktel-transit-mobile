@@ -4,38 +4,39 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:ktel_transit/gtfs/gtfs_manager.dart';
-import 'package:ktel_transit/models/bus_trip.dart';
-import 'package:ktel_transit/models/region.dart';
-import 'package:ktel_transit/models/routing_trip.dart';
+import 'package:ktel_transit/models/routing/bus_trip.dart';
+import 'package:ktel_transit/models/extras/region.dart';
+import 'package:ktel_transit/models/routing/routing_trip.dart';
 
 import 'package:flutter_map/flutter_map.dart';
-import 'package:ktel_transit/services/compass_service.dart';
-import 'package:ktel_transit/services/connection_service.dart';
-import 'package:ktel_transit/services/map_movement_service.dart';
-import 'package:ktel_transit/services/sheet_manager_service.dart';
+import 'package:ktel_transit/services/device_sensors/compass_service.dart';
+import 'package:ktel_transit/services/connectivity/connection_service.dart';
+import 'package:ktel_transit/services/map/map_movement_service.dart';
+import 'package:ktel_transit/services/ui/sheet_manager_service.dart';
 import 'package:ktel_transit/theme/app_theme.dart';
 import 'package:ktel_transit/utilities/region_utils.dart';
-import 'package:ktel_transit/widgets/choose_on_map_bar.dart';
-import 'package:ktel_transit/widgets/compass_button.dart';
-import 'package:ktel_transit/widgets/custom_loading_indicator.dart';
-import 'package:ktel_transit/widgets/custom_map.dart';
-import 'package:ktel_transit/widgets/custom_snackbar.dart';
-import 'package:ktel_transit/widgets/dropped_pin_sheet.dart';
-import 'package:ktel_transit/widgets/stop_sheet.dart';
-import 'package:ktel_transit/widgets/side_drawer.dart';
-import 'package:ktel_transit/widgets/trip_search_bar.dart';
+import 'package:ktel_transit/utilities/ui_utils.dart';
+import 'package:ktel_transit/widgets/map/choose_on_map_bar.dart';
+import 'package:ktel_transit/widgets/map/compass_button.dart';
+import 'package:ktel_transit/widgets/common/custom_loading_indicator.dart';
+import 'package:ktel_transit/widgets/map/custom_map.dart';
+import 'package:ktel_transit/widgets/common/custom_snackbar.dart';
+import 'package:ktel_transit/widgets/sheets/dropped_pin_sheet.dart';
+import 'package:ktel_transit/widgets/sheets/stop_sheet.dart';
+import 'package:ktel_transit/widgets/app/side_drawer.dart';
+import 'package:ktel_transit/widgets/trips/trip_search_bar.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../l10n/app_localizations.dart';
-import '../models/map_point.dart';
-import '../models/stop.dart';
-import '../models/trip_sort_filter.dart';
-import '../services/location_service.dart';
-import '../services/osrm_service.dart';
+import '../models/map/map_point.dart';
+import '../models/gtfs/stops/stop.dart';
+import '../models/filters/trip_sort_filter.dart';
+import '../services/device_sensors/location_service.dart';
+import '../services/routing/osrm_service.dart';
 import '../delegates/stop_search_delegate.dart';
-import '../services/settings_service.dart';
-import '../services/trip_sorting_service.dart';
-import '../widgets/trip_info_sheet.dart';
+import '../services/ui/settings_service.dart';
+import '../services/gtfs/trips/trip_sorting_service.dart';
+import '../widgets/trips/trip_info_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
   final SettingsController settingsController;
@@ -106,6 +107,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     gtfsManager.currentRegionNotifier.addListener(_onCurrentRegionChanged);
+    connectionService.addListener(_onConnectionChanged);
+
     // Defer the data loading until AFTER the first frame is built.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadData();
@@ -123,6 +126,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _compassService.dispose();
     gtfsManager.currentRegionNotifier.removeListener(_onCurrentRegionChanged);
     _sheetManager.dispose();
+    connectionService.removeListener(_onConnectionChanged);
     super.dispose();
   }
 
@@ -143,11 +147,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   void _checkInternetConnection() async {
     await connectionService.checkConnection();
     if (mounted && !connectionService.isConnected) {
-      CustomSnackBar.show(
-        context,
-        message: AppLocalizations.of(context)!.noInternetConnection,
-        color: Theme.of(context).colorScheme.error,
-      );
+      SnackbarUtils.showNoInternet(context);
+    }
+  }
+
+  void _onConnectionChanged() {
+    if (connectionService.isConnected) {
+      // Let the user know connectivity was restored
+      SnackbarUtils.showInternetAvailable(context);
+    } else {
+      SnackbarUtils.showNoInternet(context);
     }
   }
 
@@ -157,6 +166,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     if (regionId == null) {
       //  Should not happen because that would mean we don't have any region saved
       // (we should be on welcome screen then)
+      SnackbarUtils.showUnknownError(context);
     } else {
       // We came from WelcomeScreen, and data is ready, no need to re-load them
       if (gtfsManager.stateNotifier.value == RegionState.ready) {
@@ -165,8 +175,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
       RegionLoadResult loadResult = await gtfsManager.loadRegion(regionId);
       if (loadResult.isSuccess) {
-      } else {
-        // TODO: Handle other cases (snackbars)
+        return;
+      } else if (mounted) {
+        SnackbarUtils.showUnknownError(context);
       }
     }
   }
@@ -609,9 +620,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   void _onCompassStateChanged() {
-    // Trigger rebuild so the compass cone rotates
-    if (mounted) setState(() {});
-
     // Show calibration dialog if needed
     if (_compassService.needsCalibration &&
         !_compassService.hasShownCalibrationDialog &&
@@ -942,7 +950,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       selectedMapPoint: selectedMapPoint,
       userLocation: userLocation,
       activeStop: activeStop,
-      compassHeading: _compassService.heading,
+      compassService: _compassService,
     );
   }
 

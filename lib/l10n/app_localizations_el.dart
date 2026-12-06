@@ -57,15 +57,15 @@ class AppLocalizationsEl extends AppLocalizations {
   String get destinationLabel => 'Προορισμός';
 
   @override
-  String get upcomingDeparturesToday => 'ΕΠΕΡΧΟΜΕΝΕΣ ΑΝΑΧΩΡΗΣΕΙΣ ΣΗΜΕΡΑ';
+  String get upcomingDeparturesToday => 'Επερχόμενες αναχωρήσεις σήμερα';
 
   @override
   String departuresOnDay(String day) {
-    return 'ΑΝΑΧΩΡΗΣΕΙΣ $day';
+    return 'Αναχωρήσεις για $day';
   }
 
   @override
-  String get tomorrow => 'ΑΥΡΙΟ';
+  String get tomorrow => 'Αύριο';
 
   @override
   String get noDeparturesToday => 'Δεν υπάρχουν αναχωρήσεις σήμερα';
@@ -154,7 +154,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get totalTicketCost => 'Συνολικό κόστος εισιτηρίων';
 
   @override
-  String get transfer => 'ΜΕΤΕΠΙΒΙΒΑΣΗ';
+  String get transfer => 'Μετεπιβίβαση';
 
   @override
   String departureFrom(String stop) {
@@ -192,7 +192,7 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get changeButton => 'ΑΛΛΑΓΗ';
+  String get changeButton => 'Αλλαγή';
 
   @override
   String get daily => 'Καθημερινά';
@@ -348,6 +348,9 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get noInternetConnection =>
       'Δεν υπάρχει σύνδεση στο διαδίκτυο. Ελέγξτε το δίκτυό σας.';
+
+  @override
+  String get internetConnection => 'Η σύνδεση στο διαδίκτυο αποκαταστάθηκε.';
 
   @override
   String get chooseInMap => 'Επιλέξτε στον χάρτη';
@@ -726,4 +729,19 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get selectThisRegion => 'Επιλογή περιοχής';
+
+  @override
+  String get costBreakdownUnifiedHeader => 'Ένα εισιτήριο για όλη τη διαδρομή';
+
+  @override
+  String costBreakdownUnifiedSavings(String amount) {
+    return 'Εξοικονομείτε $amount σε σχέση με τα μεμονωμένα εισιτήρια';
+  }
+
+  @override
+  String get approximateRouteNotice => 'Η διαδρομή είναι ενδεικτική.';
+
+  @override
+  String get unknownError =>
+      'Προέκυψε άγνωστο σφάλμα. Επανεκκινήστε την εφαρμογή και δοκιμάστε ξανά.';
 }

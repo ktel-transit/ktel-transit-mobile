@@ -15,9 +15,9 @@
   "resetOrientationTooltip": "Reset orientation",
   "startLabel": "Start",
   "destinationLabel": "Destination",
-  "upcomingDeparturesToday": "UPCOMING DEPARTURES TODAY",
-  "departuresOnDay": "DEPARTURES {day}",
-  "tomorrow": "TOMORROW",
+  "upcomingDeparturesToday": "Upcoming departures today",
+  "departuresOnDay": "Departures on {day}",
+  "tomorrow": "Tomorrow",
   "noDeparturesToday": "No departures scheduled today",
   "noScheduledDepartures": "No scheduled departures",
   "settingsTitle": "Settings",
@@ -45,7 +45,7 @@
   "noBusTripsForRoute": "No bus departures found for this route.",
   "costBreakdown": "Fare breakdown",
   "totalTicketCost": "Total ticket fare",
-  "transfer": "TRANSFER",
+  "transfer": "Trasnfer",
   "departureFrom": "Departure from {stop}:",
   "arrivalAt": "Estimated arrival at {stop}:",
   "estimatedArrivalAt": "Estimated arrival at {stop}:",
@@ -53,7 +53,7 @@
   "hoursMinutesFormat": "{hours}h {minutes}min",
   "minutesFormat": "{minutes} min",
   "departureLabel": "Departure: {time}",
-  "changeButton": "CHANGE",
+  "changeButton": "Change",
   "daily": "Daily",
   "unknownDays": "Unknown days",
   "searchRegionHint": "Search region...",
@@ -108,6 +108,7 @@
   "disembarkAt": "Disembark at {stop}",
   "tripStopsCount": "Trip: {count} stops",
   "noInternetConnection": "No internet connection. Please check your network.",
+  "internetConnection": "Internet connection restored.",
   "chooseInMap": "Select on the map",
   "chooseStartLocation": "Choose start location",
   "chooseDestinationLocation": "Choose destination location",
@@ -235,8 +236,8 @@
     }
   },
   "announcementsPlaceholderTitle": "Regional Announcements",
-  "announcements_placeholder_desc": "Important announcements regarding schedules, strikes, and delays will appear here.",
-  "announcements_placeholder_note": "A complete announcement feed will be integrated in a future update.",
+  "announcementsPlaceholderDesc": "Important announcements regarding schedules, strikes, and delays will appear here.",
+  "announcementsPlaceholderNote": "A complete announcement feed will be integrated in a future update.",
   "comingSoon": "Coming soon",
   "regionInfo": "Region info",
   "statusLabel": "Status: {status}",
@@ -309,5 +310,17 @@
   "ticketsMediaCard": "Transit card",
   "ticketsMediaContactless": "Contactless card",
   "ticketsMediaApp": "Mobile app",
-  "selectThisRegion": "Select this region"
+  "selectThisRegion": "Select this region",
+  "costBreakdownUnifiedHeader": "One ticket for the whole trip",
+  "costBreakdownUnifiedSavings": "Saves {amount} vs separate tickets",
+  "@costBreakdownUnifiedSavings": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "approximateRouteNotice": "Route shown is approximate.",
+  "unknownError": "Unknown error occurred. Restart the app and try again."
+
 }
