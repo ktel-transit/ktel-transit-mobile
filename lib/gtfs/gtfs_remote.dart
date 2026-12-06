@@ -10,11 +10,11 @@ import '../models/extras/region.dart';
 class ManifestConfig {
   /// The main manifest - source of truth, url
   static const String manifestUrl =
-      'https://raw.githubusercontent.com/thalis-ap/KtelTransitGtfs/main/manifest.json';
+      'https://raw.githubusercontent.com/ktel-transit/ktel-transit-gtfs/refs/heads/main/manifest.json';
 
   /// Base url for a region path
   static const String regionBaseUrl =
-      'https://raw.githubusercontent.com/thalis-ap/KtelTransitGtfs/main/regions/';
+      'https://raw.githubusercontent.com/ktel-transit/ktel-transit-gtfs/refs/heads/main/regions/';
 
   /// Manifest keys
   static const String regionsKey = 'regions';
