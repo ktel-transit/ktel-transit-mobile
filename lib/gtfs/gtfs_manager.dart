@@ -323,7 +323,7 @@ class GtfsManager {
   }
 
   /// This function essentially downloads and extracts a region while checking
-  /// for errors in the process.
+  /// for errors in the process. It also sets stateNotifier value.
   /// [foreground] flag is used to control whether to update the state variable
   /// or not.
   Future<RegionErrorCode> _runSync(
@@ -410,7 +410,9 @@ class GtfsManager {
     // Ensure we have a settings controller (should be initialized)
     if (_settingsController == null) {
       stateNotifier.value = RegionState.error;
-      return RegionLoadResult.unknownError();
+      final res = RegionLoadResult.unknownError();
+      _lastLoadResult = res;
+      return res;
     }
 
     final languageCode = _settingsController!.locale.languageCode;
@@ -473,6 +475,7 @@ class GtfsManager {
       // If region is corrupted, attempt repair
       if (regionStatus.isCorrupted) {
         if (kDebugMode) debugPrint("Its corrupted! Attempting repair.");
+        stateNotifier.value = RegionState.loading;
         final repairError = await _remote.repairRegion(regionId);
         if (repairError == RegionErrorCode.none) {
           // Repair succeeded – region is now ready
@@ -504,6 +507,7 @@ class GtfsManager {
         // We are interested in syncing the current region so foreground must be true
         final errorCode = await _syncRegion(regionId, foreground: true);
         if (errorCode != RegionErrorCode.none) {
+          // _syncRegion updates stateNotifier, no need to do it here
           result = RegionLoadResult.failure(errorCode: errorCode);
           _lastLoadResult = result;
           return result;
@@ -526,6 +530,7 @@ class GtfsManager {
           skipDownload: true, // skip the download part
         );
         if (errorCode != RegionErrorCode.none) {
+          // _syncRegion updates stateNotifier, no need to do it here
           result = RegionLoadResult.failure(errorCode: errorCode);
           _lastLoadResult = result;
           return result;
