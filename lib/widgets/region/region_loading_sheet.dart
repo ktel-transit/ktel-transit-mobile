@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:ktel_transit/gtfs/gtfs_manager.dart';
 import 'package:ktel_transit/l10n/app_localizations.dart';
@@ -21,7 +22,8 @@ class RegionLoadingBottomSheet extends StatelessWidget {
     return ValueListenableBuilder<RegionState>(
       valueListenable: gtfsManager.stateNotifier,
       builder: (context, state, _) {
-        final bool show = state != RegionState.idle && state != RegionState.ready;
+        final bool show =
+            state != RegionState.idle && state != RegionState.ready;
         if (!show) return const SizedBox.shrink();
 
         final l10n = AppLocalizations.of(context)!;
@@ -30,14 +32,15 @@ class RegionLoadingBottomSheet extends StatelessWidget {
 
         final String regionName =
             gtfsManager.currentRegion?.getLocalizedName(languageCode) ??
-                l10n.unknownRegion;
+            l10n.unknownRegion;
 
         // Build content based on state
         Widget content;
         if (state == RegionState.error) {
           final errorMessage =
               gtfsManager.lastLoadResult?.getErrorString(l10n) ??
-                  l10n.regionErrorUnknown;
+              l10n.regionErrorUnknown;
+          final debugMessage = gtfsManager.lastLoadResult?.errorMessage;
 
           content = Column(
             mainAxisSize: MainAxisSize.min,
@@ -47,7 +50,10 @@ class RegionLoadingBottomSheet extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   IconButton(
-                    icon: Icon(Icons.close, color: colorScheme.onSurfaceVariant),
+                    icon: Icon(
+                      Icons.close,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                     onPressed: onDismiss,
                   ),
                 ],
@@ -61,6 +67,14 @@ class RegionLoadingBottomSheet extends StatelessWidget {
                   color: colorScheme.error,
                 ),
               ),
+              if (kDebugMode && debugMessage != null)
+                Text(
+                  debugMessage,
+                  textAlign: TextAlign.center,
+                  style: context.textTheme.bodyLarge?.copyWith(
+                    color: colorScheme.error,
+                  ),
+                ),
               const SizedBox(height: 20),
             ],
           );
@@ -100,9 +114,12 @@ class RegionLoadingBottomSheet extends StatelessWidget {
             children: [
               Icon(icon, size: 48, color: color),
               const SizedBox(height: 12),
-              Text(text, style: context.textTheme.titleMedium?.copyWith(color: color)),
+              Text(
+                text,
+                style: context.textTheme.titleMedium?.copyWith(color: color),
+              ),
               const SizedBox(height: 20),
-              LinearProgressIndicator(color: color,),
+              LinearProgressIndicator(color: color),
             ],
           );
         }
@@ -121,7 +138,11 @@ class RegionLoadingBottomSheet extends StatelessWidget {
                   color: colorScheme.surface,
                   borderRadius: BorderRadius.circular(28),
                   boxShadow: const [
-                    BoxShadow(blurRadius: 20, spreadRadius: 2, color: Colors.black26),
+                    BoxShadow(
+                      blurRadius: 20,
+                      spreadRadius: 2,
+                      color: Colors.black26,
+                    ),
                   ],
                 ),
                 child: content,
