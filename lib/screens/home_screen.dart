@@ -173,12 +173,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         return;
       }
 
-      RegionLoadResult loadResult = await gtfsManager.loadRegion(regionId);
-      if (loadResult.isSuccess) {
-        return;
-      } else if (mounted) {
-        SnackbarUtils.showUnknownError(context);
-      }
+      // Dont include a custom snackbar, let the RegionLoadingSheet show the user what's wrong
+      await gtfsManager.loadRegion(regionId);
     }
   }
 
